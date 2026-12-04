@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rota Express — Gestão de Entregas</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#090a0d;--panel:#14161b;--panel2:#1b1e24;--line:#2a2d35;--red:#ed101e;--muted:#9ba2ae;--green:#18c66b;--orange:#f59e0b;--blue:#1688f8;--purple:#9b5cf6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f5f7;font:15px Inter,system-ui,Segoe UI,Arial}
+button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:10px;padding:11px 14px;color:#fff;background:#292d35}
+button:hover{filter:brightness(1.12)}.primary{background:var(--red);font-weight:700}.outline{border:1px solid var(--red);background:transparent;color:#fff}.small{padding:7px 10px;font-size:13px}
+.app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}.sidebar{background:#0d0f13;border-right:1px solid var(--line);padding:22px 15px;display:flex;flex-direction:column;gap:20px}.brand{font-size:25px;font-weight:900;line-height:1;color:#fff}.brand span{color:var(--red)}.brand small{display:block;color:var(--muted);font-size:10px;font-weight:500;margin-top:8px}.nav{display:grid;gap:8px}.nav button{text-align:left;background:transparent;color:#b8bdc7}.nav button.active{background:var(--red);color:white}.main{padding:28px;max-width:1500px;width:100%;margin:auto}.top{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:24px}.top h1{margin:0;font-size:27px}.muted{color:var(--muted)}.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:20px}.stat,.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:16px}.stat .n{font-size:26px;font-weight:800;margin:7px 0}.stat .label{font-size:13px;color:var(--muted)}.stat.red .n{color:#ff3c47}.stat.green .n{color:var(--green)}.stat.blue .n{color:var(--blue)}.stat.orange .n{color:var(--orange)}.sectionhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0}.sectionhead h2{font-size:19px;margin:0}.routegrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}.routecard{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:17px}.route-title{font-size:18px;font-weight:800}.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.progress{height:8px;background:#30343c;border-radius:9px;overflow:hidden;margin:12px 0}.progress div{height:100%;background:var(--green);border-radius:9px}.pill{display:inline-block;border-radius:20px;padding:5px 9px;font-size:12px;font-weight:700;background:#343944;color:#ddd}.status-pendente{background:#5c410b;color:#ffc44d}.status-em_rota{background:#064d91;color:#fff}.status-entregue{background:#07552f;color:#62f29e}.status-nao_localizado{background:#5a1820;color:#ff8189}.orders{display:grid;gap:9px;margin-top:14px}.order{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:12px}.order strong{display:block}.order .sub{font-size:12px;color:var(--muted);margin-top:4px}.order-actions{display:flex;gap:6px;align-items:center;margin-top:10px;flex-wrap:wrap}.order-actions select{background:#0c0e12;color:white;border:1px solid var(--line);border-radius:8px;padding:8px}.hidden{display:none!important}.formgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.field{display:grid;gap:6px}.field label{font-size:12px;color:var(--muted)}.field input,.field select,.field textarea{width:100%;background:#0d0f13;color:white;border:1px solid var(--line);border-radius:9px;padding:11px}.field textarea{min-height:72px}.full{grid-column:1/-1}.modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;padding:18px;z-index:10}.modalbox{background:#15171c;border:1px solid var(--line);border-radius:17px;padding:20px;width:min(680px,100%);max-height:90vh;overflow:auto}.modalbox h2{margin-top:0}.customer{max-width:850px;margin:30px auto;padding:20px}.customer-head{background:linear-gradient(130deg,#15181e,#22252b);padding:20px;border:1px solid var(--line);border-radius:16px;margin-bottom:16px}.customer-list{display:grid;gap:10px}.customer-order{padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}.footer{text-align:center;color:var(--muted);font-size:12px;margin:30px 0}.empty{border:1px dashed #424650;border-radius:15px;padding:30px;text-align:center;color:var(--muted)}.toolbar{display:flex;gap:8px;flex-wrap:wrap}.linkbox{word-break:break-all;background:#0b0d11;border:1px solid var(--line);padding:10px;border-radius:9px;font-size:13px}.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#20242b;border:1px solid #444;padding:12px 18px;border-radius:12px;z-index:20}
+/* ===== LOGIN ===== */
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(800px 400px at 50% -10%,#2a0a0d 0%,var(--bg) 60%)}
+.login-card{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:28px;box-shadow:0 20px 60px #0008}
+.login-card .brand{font-size:28px;text-align:center;margin-bottom:6px}
+.login-card .sub{text-align:center;color:var(--muted);font-size:13px;margin-bottom:22px}
+.login-card .field{margin-bottom:14px}
+.login-card input{width:100%;background:#0d0f13;color:#fff;border:1px solid var(--line);border-radius:10px;padding:13px}
+.login-card input:focus{outline:none;border-color:var(--red)}
+.login-error{background:#3a0f14;border:1px solid #7a1f28;color:#ff9aa2;padding:10px 12px;border-radius:10px;font-size:13px;margin-bottom:14px}
+.login-hint{background:#0d1a12;border:1px solid #1f4d33;color:#8fe6b6;padding:10px 12px;border-radius:10px;font-size:12px;margin-top:14px;line-height:1.5}
+.login-hint code{background:#0006;padding:2px 6px;border-radius:6px}
+.login-btn{width:100%;padding:13px;font-size:15px}
+.admin-box{border-top:1px solid var(--line);padding-top:14px;margin-top:auto}
+.admin-box .who{font-size:13px;color:#fff;font-weight:700}
+.admin-box .meta{font-size:11px;color:var(--muted);margin:3px 0 10px;word-break:break-all}
+.conn-badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;padding:4px 8px;border-radius:20px;border:1px solid var(--line);color:var(--muted)}
+.conn-badge i{width:8px;height:8px;border-radius:50%;background:var(--orange);display:inline-block}
+.conn-badge.online i{background:var(--green)}
+/* ===== TEMPO REAL ===== */
+.live-badge{display:inline-flex;align-items:center;gap:7px;background:#0d2a1a;border:1px solid #1f6b43;color:#7ef0b2;padding:6px 11px;border-radius:20px;font-size:12px;font-weight:700}
+.live-badge .dot{width:9px;height:9px;border-radius:50%;background:#2ee57a;animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #2ee57a66}70%{box-shadow:0 0 0 8px #2ee57a00}100%{box-shadow:0 0 0 0 #2ee57a00}}
+.live-badge.off{background:#2a2410;border-color:#6b5a1f;color:#ffd97a}.live-badge.off .dot{background:#f5c542;animation:none}
+.flash{animation:flash 1.6s ease}
+@keyframes flash{0%{background:#1f6b43}100%{background:var(--panel)}}
+.updated-at{font-size:11px;color:var(--muted)}
+@media(max-width:900px){.app{grid-template-columns:1fr}.sidebar{padding:12px;position:sticky;top:0;z-index:5;flex-direction:row;align-items:center;justify-content:space-between}.brand{font-size:20px}.brand small{display:none}.nav{display:flex;overflow:auto}.nav button{white-space:nowrap;padding:9px}.main{padding:16px}.stats{grid-template-columns:repeat(2,1fr)}.stats .stat:last-child{grid-column:1/-1}.top h1{font-size:22px}.formgrid{grid-template-columns:1fr}.full{grid-column:auto}.admin-box{border:0;padding:0;margin:0}}
+
+/* ===== VISUAL REFINADO + RESPONSIVO ===== */
+:root{--red:#f01424;--red-dark:#b90e1b;--surface:#111318;--line-soft:#292d36}
+html{min-width:320px;scroll-behavior:smooth}
+body{overflow-x:hidden;background:radial-gradient(ellipse at 55% -20%,#251014 0%,var(--bg) 46%)}
+button{transition:transform .18s ease,background .18s ease,box-shadow .18s ease,border-color .18s ease;min-height:40px}
+button:hover{filter:none;transform:translateY(-1px)}
+button:active{transform:translateY(0) scale(.98)}
+button:focus-visible{outline:3px solid #f0142470;outline-offset:2px}
+.primary{background:linear-gradient(135deg,#fb2635,#d90d1d);box-shadow:0 7px 18px #ed101e30}
+.primary:hover{background:linear-gradient(135deg,#ff4350,#e51020);box-shadow:0 10px 24px #ed101e48}
+.outline{border:1px solid #ed3542;background:#ed101e12;color:#fff}
+.outline:hover{background:#ed101e25}
+.small{min-height:34px;border:1px solid #ffffff10;background:#242832}
+.small:hover{border-color:#ffffff28;background:#303540}
+.sidebar{background:linear-gradient(180deg,#101216,#0c0e12);border-color:#252831;box-shadow:10px 0 35px #0002}
+.sidebar .brand{letter-spacing:-.7px}
+.nav{gap:7px}
+.nav button{position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:11px 13px;border:1px solid transparent;border-radius:12px;text-align:left;color:#aeb4c0;background:transparent;font-weight:600;transition:all .2s ease}
+.nav button:hover{background:#ffffff08;color:#fff;border-color:#ffffff0b;transform:translateX(2px)}
+.nav button.active{color:#fff;background:linear-gradient(110deg,#ed101e,#c70d1a);box-shadow:0 7px 20px #ed101e33;border-color:#ff49554d}
+.admin-box{border-color:#282b33}
+.main{padding:clamp(18px,3vw,36px);max-width:1600px}
+.top{align-items:flex-start;flex-wrap:wrap}
+.top>div:first-child{min-width:180px}
+.top h1{letter-spacing:-.6px}
+.stats{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}
+.stat,.card,.routecard{border-color:#282c35;box-shadow:0 10px 28px #0002}
+.stat,.routecard{transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.stat:hover,.routecard:hover{transform:translateY(-2px);border-color:#414652;box-shadow:0 14px 32px #0003}
+.routegrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.routecard{padding:clamp(14px,2vw,19px);min-width:0}
+.routecard .row,.order .row{align-items:flex-start}
+.routecard .toolbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.routecard .toolbar button{min-width:0;white-space:nowrap;padding:8px 9px}
+.routecard .toolbar button:last-child:nth-child(4){grid-column:1/-1}
+.sectionhead{flex-wrap:wrap}
+.formgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.field input,.field select,.field textarea,.order-actions select{min-height:44px;border-color:#30343f;background:#101216}
+.field input:focus,.field select:focus,.field textarea:focus{outline:0;border-color:#ef3340;box-shadow:0 0 0 3px #ed101e20}
+.modal{padding:clamp(10px,3vw,24px);backdrop-filter:blur(5px)}
+.modalbox{width:min(680px,100%);border-radius:20px;padding:clamp(17px,3vw,26px);border-color:#343844;box-shadow:0 24px 80px #000a}
+.modalbox h2{font-size:clamp(20px,4vw,26px);letter-spacing:-.5px}
+.toolbar{align-items:center}
+.linkbox{overflow-wrap:anywhere;line-height:1.55;border-color:#30343f;background:#0e1014;padding:13px}
+.customer{width:min(100%,900px);padding:clamp(14px,3vw,24px);margin:clamp(16px,4vw,34px) auto}
+.customer-head{border-color:#30343f;box-shadow:0 12px 35px #0003}
+.customer-order{min-width:0;overflow-wrap:anywhere}
+.customer-order .row>div{min-width:0;overflow-wrap:anywhere}
+.empty{background:#ffffff04}
+.toast{width:min(92vw,500px);text-align:center;box-shadow:0 12px 35px #0008}
+
+@media(max-width:900px){
+  .app{display:block;min-height:100vh}
+  .sidebar{position:fixed;inset:0 0 auto;height:66px;z-index:30;padding:9px 14px;border-right:0;border-bottom:1px solid var(--line);box-shadow:0 8px 24px #0005}
+  .sidebar .brand{font-size:19px}
+  .sidebar .nav{position:fixed;inset:auto 0 0;z-index:31;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:#101216f5;border-top:1px solid #2b2e37;backdrop-filter:blur(16px);overflow:visible}
+  .sidebar .nav button{justify-content:center;text-align:center;white-space:normal;min-height:48px;padding:8px 5px;font-size:12px;line-height:1.15;border-radius:11px}
+  .sidebar .nav button:hover{transform:translateY(-2px)}
+  .sidebar .admin-box{margin:0;border:0;padding:0;display:flex;align-items:center;gap:8px}
+  .sidebar .admin-box .who{display:none}
+  .sidebar .admin-box .meta{display:none}
+  .sidebar .admin-box button{width:auto!important;min-height:34px;padding:6px 12px}
+  .main{padding:86px 16px calc(88px + env(safe-area-inset-bottom));}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stats .stat:last-child{grid-column:auto}
+  .top{align-items:flex-start}
+  .top>.primary{margin-left:auto}
+  .routegrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+}
+@media(max-width:600px){
+  .main{padding-left:13px;padding-right:13px}
+  .top{gap:12px;margin-bottom:19px}
+  .top h1{font-size:22px}
+  .top .muted{font-size:12px;line-height:1.5}
+  .top>.primary{width:100%;margin:0}
+  .stats{gap:9px}
+  .stat{padding:13px;border-radius:13px}
+  .stat .label{font-size:11px;line-height:1.35}
+  .stat .n{font-size:23px}
+  .sectionhead{margin:16px 0 12px}
+  .sectionhead h2{font-size:17px}
+  .routegrid{grid-template-columns:1fr}
+  .routecard .toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .routecard .toolbar button{white-space:normal;font-size:12px}
+  .routecard .toolbar button:last-child:nth-child(4){grid-column:auto}
+  .routecard .row{gap:8px}
+  .routecard .pill{flex:0 0 auto}
+  .formgrid{grid-template-columns:minmax(0,1fr);gap:11px}
+  .full{grid-column:1}
+  .modal{align-items:flex-end;padding:8px}
+  .modalbox{width:100%;max-height:92dvh;border-radius:19px 19px 12px 12px;padding:19px 16px calc(18px + env(safe-area-inset-bottom));overflow-y:auto}
+  .modalbox .toolbar{display:grid;grid-template-columns:1fr 1fr}
+  .modalbox .toolbar button{width:100%}
+  .toolbar{gap:7px}
+  .customer{padding:14px 12px;margin:12px auto}
+  .customer .brand{font-size:22px}
+  .customer-head{padding:16px;border-radius:14px}
+  .customer-head .row{align-items:flex-start;flex-wrap:wrap}
+  .customer-head .live-badge{font-size:10px;padding:5px 8px}
+  .customer-head h1{font-size:23px!important}
+  .customer-order{padding:12px}
+  .customer-order .row{align-items:flex-start;gap:8px}
+  .customer-order .pill{flex:0 0 auto}
+  .linkbox{font-size:12px;padding:11px}
+}
+@media(max-width:380px){
+  .sidebar{padding-inline:10px}
+  .sidebar .brand{font-size:17px}
+  .sidebar .nav{padding-inline:8px}
+  .sidebar .nav button{font-size:11px}
+  .stats{grid-template-columns:1fr 1fr}
+  .stat .label{font-size:10px}
+  .live-badge{max-width:100%;white-space:normal}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* ============================================================
+   CONFIGURAÇÃO SUPABASE — edite aqui
+   1. Crie um projeto em https://supabase.com
+   2. Copie a URL e a chave ANON (public) do projeto
+   3. Rode o SQL do arquivo supabase-setup.sql no SQL Editor
+   4. Crie o usuário admin no painel Auth > Users
+   ============================================================ */
+const SUPABASE_URL = 'https://SEU-PROJETO.supabase.co'; // <-- TROQUE AQUI
+const SUPABASE_ANON_KEY = 'SUA-CHAVE-ANON-PUBLIC';      // <-- TROQUE AQUI
+
+const SUPABASE_CONFIGURED = SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('SEU-PROJETO') && SUPABASE_ANON_KEY.length > 20;
+let supabaseClient = null;
+if (SUPABASE_CONFIGURED && typeof window.supabase !== 'undefined') {
+  try { supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch(e){ console.error('Supabase init falhou', e); }
+}
+
+let currentAdmin = null; // {name, identifier, email}
+let page='dashboard', currentRoute=null;
+
+/* ============ DADOS (Supabase como fonte única) ============ */
+let data={routes:[]};
+
+function save(){
+  lastUpdate=new Date();
+  if (supabaseClient) syncToSupabase();
+}
+let _syncTimer=null;
+async function syncToSupabase(){
+  clearTimeout(_syncTimer);
+  _syncTimer=setTimeout(async()=>{
+    try{
+      for(const r of data.routes){
+        await supabaseClient.from('routes').upsert({id:r.id,name:r.name,client:r.client,date:r.date,start_time:r.start||null,status:r.status,updated_at:new Date().toISOString()});
+        for(const o of (r.orders||[])){
+          await supabaseClient.from('orders').upsert({id:o.id,route_id:r.id,name:o.name,phone:o.phone||null,address:o.address,fee:o.fee||0,status:o.status,note:o.note||null});
+        }
+      }
+    }catch(e){ console.warn('Sync Supabase falhou', e); }
+  },400);
+}
+async function loadFromSupabase(){
+  if(!supabaseClient) return;
+  try{
+    const {data:routes,error} = await supabaseClient.from('routes').select('*').order('created_at',{ascending:false});
+    if(error) throw error;
+    const {data:orders,error:ordersError} = await supabaseClient.from('orders').select('*');
+    if(ordersError) throw ordersError;
+    data={routes: (routes||[]).map(r=>({id:r.id,name:r.name,client:r.client,date:r.date,start:r.start_time||'',status:r.status,orders:(orders||[]).filter(o=>o.route_id===r.id).map(o=>({id:o.id,name:o.name,phone:o.phone||'',address:o.address,fee:Number(o.fee||0),status:o.status,note:o.note||''}))}))};
+    lastUpdate=new Date();
+  }catch(e){ console.error('Load Supabase falhou', e); }
+}
+
+/* ============ SUPABASE REALTIME ============ */
+let realtimeChannel=null;
+let lastUpdate=new Date();
+let realtimeStatus='off';
+
+function nowTime(){return new Date().toLocaleTimeString('pt-BR');}
+function liveBadgeHTML(){
+  if(realtimeStatus==='on') return `<span class="live-badge"><span class="dot"></span> AO VIVO · atualizado em tempo real</span>`;
+  return `<span class="live-badge off"><span class="dot"></span> Conectando ao acompanhamento</span>`;
+}
+async function refreshRealtime(){
+  if(supabaseClient){ await loadFromSupabase(); }
+  render();
+}
+function setupRealtime(){
+  if(!supabaseClient || realtimeChannel) return;
+  try{
+    realtimeChannel = supabaseClient.channel('rota-express-live')
+      .on('postgres_changes',{event:'*',schema:'public',table:'orders'}, async ()=>{ await refreshRealtime(); })
+      .on('postgres_changes',{event:'*',schema:'public',table:'routes'}, async ()=>{ await refreshRealtime(); })
+      .subscribe((status)=>{
+        realtimeStatus = (status==='SUBSCRIBED') ? 'on' : 'off';
+        if(location.hash.startsWith('#acompanhar/')) render();
+      });
+  }catch(e){ console.error('Realtime falhou', e); realtimeStatus='off'; }
+}
+
+function normalizeRoute(r){
+ if(!Array.isArray(r.orders))r.orders=[];
+ r.orders.forEach(o=>{if(o.status==='cancelado')o.status='nao_localizado';else if(!['entregue','nao_localizado'].includes(o.status))o.status='pendente'});
+ let activeIndex=r.orders.findIndex(o=>!['entregue','nao_localizado'].includes(o.status));
+ r.orders.forEach((o,i)=>{if(!['entregue','nao_localizado'].includes(o.status))o.status=i===activeIndex?'em_rota':'pendente'});
+ if(r.orders.length&&r.orders.every(o=>['entregue','nao_localizado'].includes(o.status)))r.status='concluida';
+ else if(r.status!=='cancelada')r.status='ativa';
+}
+function normalizeData(){if(!Array.isArray(data.routes))data.routes=[];data.routes.forEach(normalizeRoute);save()}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function statusLabel(s){return ({pendente:'Aguardando',em_rota:'Em rota',entregue:'Entregue',nao_localizado:'Não localizado'})[s]||'Aguardando'}
+function badge(s){return `<span class="pill status-${s}">${statusLabel(s)}</span>`}
+function allOrders(){return data.routes.flatMap(r=>r.orders.map(o=>({...o,route:r})))}
+function money(v){return Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
+function routeProgress(r){let done=r.orders.filter(o=>['entregue','nao_localizado'].includes(o.status)).length;return r.orders.length?Math.round(done/r.orders.length*100):0}
+function routeStatus(r){return r.status==='concluida'?'Concluída':r.status==='cancelada'?'Cancelada':'Em andamento'}
+
+/* ============ AUTH: CPF / CELULAR + SENHA ============ */
+function onlyDigits(s){return String(s||'').replace(/\D/g,'');}
+function isCPF(d){
+  d=onlyDigits(d); if(d.length!==11||/^(\d)\1+$/.test(d)) return false;
+  let sum=0; for(let i=0;i<9;i++) sum+=Number(d[i])*(10-i);
+  let dv1=(sum*10)%11%10; if(dv1!==Number(d[9])) return false;
+  sum=0; for(let i=0;i<10;i++) sum+=Number(d[i])*(11-i);
+  let dv2=(sum*10)%11%10; return dv2===Number(d[10]);
+}
+function isPhone(d){
+  d=onlyDigits(d);
+  if(d.length<10||d.length>11) return false;
+  if(d.length===11 && d[2]!=='9') return false; // celular 9 dígitos começa com 9
+  return true;
+}
+function detectIdType(raw){
+  const d=onlyDigits(raw);
+  if(d.length===11 && isCPF(d)) return 'cpf';
+  if(isPhone(d)) return 'phone';
+  if(d.length===11) return 'cpf'; // tenta como CPF mesmo se dígito inválido (mostra erro depois)
+  return 'phone';
+}
+function formatIdInput(el){
+  const d=onlyDigits(el.value);
+  if(d.length<=11 && isCPF(d.slice(0,11)) || d.length<=11){
+    // CPF: 000.000.000-00
+    if(d.length>9){ el.value=d.replace(/(\d{3})(\d{3})(\d{3})(\d{1,2})/,'$1.$2.$3-$4'); }
+    else if(d.length>6){ el.value=d.replace(/(\d{3})(\d{3})(\d{1,3})/,'$1.$2.$3'); }
+    else if(d.length>3){ el.value=d.replace(/(\d{3})(\d{1,3})/,'$1.$2'); }
+    else el.value=d;
+    // se parece mais telefone (10/11 com DDD), formata como telefone ao sair
+    if(d.length===10||d.length===11){
+      // mantém CPF se for CPF válido, senão formata telefone
+      if(!isCPF(d)){
+        if(d.length===11) el.value=d.replace(/(\d{2})(\d{5})(\d{4})/,'($1) $2-$3');
+        else el.value=d.replace(/(\d{2})(\d{4})(\d{4})/,'($1) $2-$3');
+      }
+    }
+  }
+}
+function validateIdentifier(raw){
+  const d=onlyDigits(raw);
+  if(d.length===11 && isCPF(d)) return {ok:true,type:'cpf',value:d};
+  if(isPhone(d)) return {ok:true,type:'phone',value:d};
+  if(d.length===11) return {ok:false,msg:'CPF inválido. Confira os dígitos.'};
+  return {ok:false,msg:'Informe um CPF válido (11 dígitos) ou celular com DDD (10 ou 11 dígitos).'};
+}
+
+async function handleLogin(e){
+  e.preventDefault();
+  const err=document.getElementById('loginError');
+  const btn=document.getElementById('loginBtn');
+  err.classList.add('hidden');
+  if(!supabaseClient){err.textContent='O Supabase ainda não foi configurado. Confira SUPABASE_URL e SUPABASE_ANON_KEY.';err.classList.remove('hidden');return;}
+  const raw=document.getElementById('loginId').value;
+  const pass=document.getElementById('loginPass').value;
+  const v=validateIdentifier(raw);
+  if(!v.ok){ err.textContent=v.msg; err.classList.remove('hidden'); return; }
+  if(!pass){ err.textContent='Informe sua senha.'; err.classList.remove('hidden'); return; }
+  btn.disabled=true; btn.textContent='Entrando...';
+  try{
+    // Supabase: busca e-mail pelo CPF/celular na tabela admin_profiles
+    const {data:profiles,error:perr} = await supabaseClient.rpc('lookup_admin_login',{p_identifier:v.value});
+    const profile=Array.isArray(profiles)?profiles[0]:null;
+    if(perr || !profile){ err.textContent='Administrador não encontrado para este CPF/celular.'; err.classList.remove('hidden'); return; }
+    const {data:auth,error:aerr} = await supabaseClient.auth.signInWithPassword({email:profile.email, password:pass});
+    if(aerr || !auth?.user){ err.textContent='CPF/celular ou senha incorretos.'; err.classList.remove('hidden'); return; }
+    currentAdmin={name:profile.name||'Administrador', identifier:raw, email:profile.email};
+    await loadFromSupabase();
+    setupRealtime();
+    toast('Bem-vindo, '+currentAdmin.name+'!');
+    render();
+  }catch(ex){
+    err.textContent='Não foi possível conectar ao Supabase. Verifique a conexão e tente novamente.'; err.classList.remove('hidden');
+    console.error(ex);
+  }finally{
+    btn.disabled=false; btn.textContent='Entrar como Administrador';
+  }
+}
+async function handleLogout(){
+  if(supabaseClient){ try{ await supabaseClient.auth.signOut(); }catch(e){} }
+  currentAdmin=null;
+  toast('Você saiu.');
+  render();
+}
+async function initAuth(){
+  if(!supabaseClient) return;
+  try{
+    const {data:{session}} = await supabaseClient.auth.getSession();
+    if(session?.user){
+      const {data:profile} = await supabaseClient.from('admin_profiles').select('name,email').eq('email', session.user.email).maybeSingle();
+      currentAdmin={name:profile?.name||'Administrador', identifier:profile?.email||session.user.email, email:session.user.email};
+      await loadFromSupabase();
+    }
+    supabaseClient.auth.onAuthStateChange(async(_event, sess)=>{
+      if(!sess?.user){ currentAdmin=null; }
+      else if(!currentAdmin){
+        const {data:profile} = await supabaseClient.from('admin_profiles').select('name,email').eq('email', sess.user.email).maybeSingle();
+        currentAdmin={name:profile?.name||'Administrador', identifier:profile?.email||sess.user.email, email:sess.user.email};
+        await loadFromSupabase();
+      }
+      render();
+    });
+  }catch(e){console.error('Falha ao restaurar sessão Supabase',e);}
+}
+
+/* ============ RENDER ============ */
+function render(){
+ if(location.hash.startsWith('#acompanhar/')){renderCustomer(location.hash.split('/')[1]);return}
+ if(!currentAdmin){renderLogin();return}
+ normalizeData();
+ const conn = '<span class="conn-badge online"><i></i> Supabase conectado</span>';
+ document.getElementById('app').innerHTML=`<div class="app"><aside class="sidebar"><div class="brand">🏍️ ROTA <span>EXPRESS</span><small>Entregas com controle e transparência</small></div><nav class="nav"><button class="${page==='dashboard'?'active':''}" onclick="page='dashboard';render()">⌂ Dashboard</button><button class="${page==='routes'?'active':''}" onclick="page='routes';render()">▣ Minhas Rotas</button><button class="${page==='history'?'active':''}" onclick="page='history';render()">◷ Histórico</button></nav><div class="admin-box"><div class="who">👤 ${esc(currentAdmin.name)}</div><div class="meta">${esc(currentAdmin.identifier)}<br>${conn}</div><button class="small" style="width:100%" onclick="handleLogout()">Sair</button></div></aside><main class="main"><div class="top"><div><h1>${pageTitle()}</h1><div class="muted">Gerencie suas entregas em um só lugar</div></div><button class="primary" onclick="newRoute()">＋ Criar Nova Rota</button></div>${page==='dashboard'?dashboard():page==='routes'?routesView(false):routesView(true)}</main></div>`;
+}
+function renderLogin(){
+  document.getElementById('app').innerHTML=`
+  <div class="login-wrap"><div class="login-card">
+    <div class="brand">🏍️ ROTA <span>EXPRESS</span></div>
+    <div class="sub">Área do Administrador<br>Entre com seu CPF ou celular</div>
+    ${!supabaseClient?`<div class="login-error" style="display:block">Supabase não configurado. Preencha <code>SUPABASE_URL</code> e <code>SUPABASE_ANON_KEY</code> no arquivo antes de publicar.</div>`:''}
+    <div id="loginError" class="login-error hidden"></div>
+    <form id="loginForm">
+      <div class="field"><label>CPF ou Celular</label><input id="loginId" placeholder="Ex.: 123.456.789-09 ou (82) 99999-9999" autocomplete="username" inputmode="numeric" ${!supabaseClient?'disabled':''}></div>
+      <div class="field"><label>Senha</label><input id="loginPass" type="password" placeholder="Sua senha" autocomplete="current-password" ${!supabaseClient?'disabled':''}></div>
+      <button id="loginBtn" class="primary login-btn" type="submit" ${!supabaseClient?'disabled':''}>Entrar como Administrador</button>
+    </form>
+    ${supabaseClient?`<div class="login-hint">Conectado ao Supabase. Use seu CPF ou celular cadastrado como administrador.</div>`:''}
+    <div class="footer">Acompanhamento público: use o link <code>#acompanhar/ID</code> · Rota Express</div>
+  </div></div>`;
+  const idEl=document.getElementById('loginId');
+  idEl.addEventListener('input',()=>formatIdInput(idEl));
+  document.getElementById('loginForm').onsubmit=handleLogin;
+  idEl.focus();
+}
+function pageTitle(){return {dashboard:'Dashboard',routes:'Minhas Rotas',history:'Histórico de Rotas'}[page]||'Dashboard'}
+function dashboard(){let orders=allOrders(),done=orders.filter(o=>o.status==='entregue').length,notFound=orders.filter(o=>o.status==='nao_localizado').length,pend=orders.filter(o=>o.status==='pendente').length,route=orders.filter(o=>o.status==='em_rota').length,active=data.routes.filter(r=>r.status==='ativa').length,total=orders.reduce((s,o)=>s+Number(o.fee||0),0);
+return `<div class="stats"><div class="stat"><div class="label">📦 Pedidos cadastrados</div><div class="n">${orders.length}</div></div><div class="stat orange"><div class="label">◷ Aguardando</div><div class="n">${pend}</div></div><div class="stat blue"><div class="label">🏍 Em rota</div><div class="n">${route}</div></div><div class="stat green"><div class="label">✓ Entregues</div><div class="n">${done}</div></div><div class="stat red"><div class="label">Não localizados</div><div class="n">${notFound}</div></div></div><div class="sectionhead"><h2>Rotas ativas (${active})</h2></div>${routesCards(data.routes.filter(r=>r.status==='ativa'))}`}
+function routesView(hist){let list=data.routes.filter(r=>hist?r.status!=='ativa':r.status==='ativa');return `<div class="sectionhead"><h2>${hist?'Rotas finalizadas':'Rotas em andamento'}</h2></div>${routesCards(list,hist)}`}
+function routesCards(list,hist=false){if(!list.length)return `<div class="empty">${hist?'Nenhuma rota no histórico.':'Nenhuma rota em andamento. Crie sua primeira rota!'}</div>`;return `<div class="routegrid">${list.map(r=>`<div class="routecard"><div class="row"><div><div class="route-title">${esc(r.name)}</div><div class="muted">${esc(r.client)}</div></div><span class="pill">${routeStatus(r)}</span></div><div class="muted" style="margin-top:12px">${r.date} · Início ${r.start||'—'} · ${r.orders.length} pedidos</div><div class="progress"><div style="width:${routeProgress(r)}%"></div></div><div class="row"><small>${r.orders.filter(o=>['entregue','nao_localizado'].includes(o.status)).length}/${r.orders.length} finalizados</small><strong>${routeProgress(r)}%</strong></div><div class="toolbar" style="margin-top:14px"><button class="primary small" onclick="openRoute('${r.id}')">Ver rota</button><button class="small" onclick="shareRoute('${r.id}')">↗ Compartilhar</button><button class="small" onclick="copyLink('${r.id}')">🔗 Link</button>${hist?`<button class="small" style="background:#641c25" onclick="deleteRoute('${r.id}')">Excluir rota</button>`:''}</div></div>`).join('')}</div>`}
+function openRoute(id){currentRoute=id;page='routes';renderRouteDetail()}
+function renderRouteDetail(){let r=data.routes.find(r=>r.id===currentRoute);if(!r){render();return}
+normalizeRoute(r);save();
+document.getElementById('app').innerHTML=`<div class="app"><aside class="sidebar"><div class="brand">🏍️ ROTA <span>EXPRESS</span><small>Entregas com controle e transparência</small></div><nav class="nav"><button onclick="page='dashboard';render()">⌂ Dashboard</button><button class="active" onclick="page='routes';render()">▣ Minhas Rotas</button><button onclick="page='history';render()">◷ Histórico</button></nav><div class="admin-box"><div class="who">👤 ${esc(currentAdmin?.name||'Administrador')}</div><div class="meta">${esc(currentAdmin?.identifier||'')}</div><button class="small" style="width:100%" onclick="handleLogout()">Sair</button></div></aside><main class="main"><div class="top"><div><button onclick="render()" class="small">← Voltar</button><h1>${esc(r.name)}</h1><div class="muted">${esc(r.client)} · ${r.date} · ${r.orders.length} pedidos</div></div><div class="toolbar"><button class="outline" onclick="shareRoute('${r.id}')">↗ Compartilhar rota</button><button class="primary" onclick="newOrder('${r.id}')">＋ Adicionar pedido</button></div></div><div class="card"><div class="row"><strong>Progresso da rota</strong><strong>${routeProgress(r)}%</strong></div><div class="progress"><div style="width:${routeProgress(r)}%"></div></div><div class="muted">${r.orders.filter(o=>['entregue','nao_localizado'].includes(o.status)).length} de ${r.orders.length} pedidos finalizados</div><p class="linkbox" id="routeLink">${publicLink(r.id)}</p><button class="small" onclick="copyLink('${r.id}')">Copiar link público</button></div><div class="sectionhead"><h2>Pedidos da rota</h2><span class="muted">${r.orders.length} pedidos</span></div><div class="orders">${r.orders.map(o=>`<div class="order"><div class="row"><div><strong>Pedido #${o.id} — ${esc(o.name)}</strong><div class="sub">📍 ${esc(o.address)} · ${money(o.fee)}</div>${o.note?`<div class="sub">Obs: ${esc(o.note)}</div>`:''}</div>${badge(o.status)}</div><div class="order-actions">${o.status==='em_rota'?`<span class="muted">Finalizar este pedido:</span><button class="small" style="background:#07552f" onclick="changeStatus('${r.id}',${o.id},'entregue')">✓ Entregue</button><button class="small" style="background:#641c25" onclick="changeStatus('${r.id}',${o.id},'nao_localizado')">Não localizado</button>`:o.status==='pendente'?`<span class="muted">Aguardando a vez</span>`:`<span class="muted">Pedido finalizado</span>`}<button class="small" onclick="editOrder('${r.id}',${o.id})">Editar</button><button class="small" onclick="deleteOrder('${r.id}',${o.id})">Excluir pedido</button></div></div>`).join('')||'<div class="empty">Adicione pedidos a esta rota.</div>'}</div></main></div>`}
+
+function newRoute(){showModal(`<h2>Criar nova rota</h2><form id="routeForm" class="formgrid"><div class="field"><label>Nome da rota</label><input name="name" placeholder="Ex.: Rota #025" required></div><div class="field"><label>Estabelecimento</label><input name="client" placeholder="Nome do restaurante" required></div><div class="field"><label>Data</label><input name="date" type="date" value="${new Date().toISOString().slice(0,10)}"></div><div class="field"><label>Horário de início</label><input name="start" type="time"></div><div class="full toolbar"><button class="primary">Criar rota</button><button type="button" onclick="closeModal()">Cancelar</button></div></form>`);document.getElementById('routeForm').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target),id=String(Date.now()).slice(-5);data.routes.unshift({id,name:f.get('name'),client:f.get('client'),date:f.get('date'),start:f.get('start'),status:'ativa',orders:[]});save();closeModal();openRoute(id)}}
+function newOrder(rid,order=null){let editing=!!order;showModal(`<h2>${editing?'Editar pedido':'Adicionar pedido'}</h2><form id="orderForm" class="formgrid"><div class="field"><label>Nome do destinatário</label><input name="name" value="${esc(order?.name||'')}" required></div><div class="field"><label>Telefone / WhatsApp</label><input name="phone" value="${esc(order?.phone||'')}" placeholder="(82) 99999-9999"></div><div class="field full"><label>Endereço de entrega</label><input name="address" value="${esc(order?.address||'')}" required></div><div class="field"><label>Valor da entrega (R$)</label><input name="fee" type="number" step=".01" value="${order?.fee??''}"></div><div class="field full"><label>Observações</label><textarea name="note">${esc(order?.note||'')}</textarea></div><div class="full toolbar"><button class="primary">${editing?'Salvar alterações':'Adicionar pedido'}</button><button type="button" onclick="closeModal()">Cancelar</button></div></form>`);document.getElementById('orderForm').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target),r=data.routes.find(x=>x.id===rid);let o={id:order?.id||nextOrderId(),name:f.get('name'),phone:f.get('phone'),address:f.get('address'),fee:Number(f.get('fee')||0),note:f.get('note')};if(editing){let existing=r.orders.find(x=>x.id===order.id);Object.assign(existing,o)}else{r.orders.push({...o,status:'pendente'})}normalizeRoute(r);save();closeModal();renderRouteDetail()}}
+function nextOrderId(){return Math.max(100,...allOrders().map(o=>Number(o.id)||0))+1}
+function editOrder(rid,id){let r=data.routes.find(x=>x.id===rid),o=r.orders.find(x=>x.id===id);newOrder(rid,o)}
+function deleteOrder(rid,id){if(!confirm('Excluir este pedido?'))return;let r=data.routes.find(x=>x.id===rid);r.orders=r.orders.filter(o=>o.id!==id);normalizeRoute(r);save();renderRouteDetail()}
+function changeStatus(rid,id,s){let r=data.routes.find(x=>x.id===rid),o=r?.orders.find(x=>x.id===id);if(!r||!o||o.status!=='em_rota'||!['entregue','nao_localizado'].includes(s))return; o.status=s;normalizeRoute(r);save();renderRouteDetail();}
+function finishRoute(id){let r=data.routes.find(x=>x.id===id);if(!r)return;if(!r.orders.length||!r.orders.every(o=>['entregue','nao_localizado'].includes(o.status))){toast('Finalize todos os pedidos para concluir a rota.');return}r.status='concluida';save();render()}
+function deleteRoute(id){let r=data.routes.find(x=>x.id===id);if(!r)return;if(!confirm(`Tem certeza que deseja excluir a rota ${r.name}? Essa ação não poderá ser desfeita.`))return;data.routes=data.routes.filter(x=>x.id!==id);save();page='history';render();toast('Rota excluída.')}
+function publicLink(id){return location.href.split('#')[0]+'#acompanhar/'+encodeURIComponent(id)}
+function copyLink(id){let link=publicLink(id);navigator.clipboard?.writeText(link).then(()=>toast('Link copiado!')).catch(()=>prompt('Copie o link:',link))}
+function shareRoute(id){let r=data.routes.find(x=>x.id===id),link=publicLink(id),txt=`Olá! A rota de entregas ${r.name} (${r.client}) está disponível para acompanhamento.\n\nAcompanhe os pedidos e status neste link:\n${link}\n\nOs status são atualizados conforme o andamento das entregas.`;window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')}
+function renderCustomer(id){if(!supabaseClient){document.getElementById('app').innerHTML=`<div class="customer"><div class="brand" style="text-align:center">🏍️ ROTA <span>EXPRESS</span><small>Entregas com controle e transparência</small></div><div class="customer-head" style="margin-top:24px;text-align:center;padding:32px 18px"><h1 style="margin:0 0 8px">Acompanhamento indisponível</h1><p class="muted" style="margin:0">O Supabase ainda não está configurado.</p></div></div>`;return}let r=data.routes.find(x=>x.id===decodeURIComponent(id));if(!r){document.getElementById('app').innerHTML=`<div class="customer"><div class="brand" style="text-align:center">🏍️ ROTA <span>EXPRESS</span><small>Entregas com controle e transparência</small></div><div class="customer-head" style="margin-top:24px;text-align:center;padding:36px 20px"><div style="font-size:44px;margin-bottom:10px">🔍</div><h1 style="margin:0 0 8px">Rota não encontrada</h1><p class="muted" style="margin:0">ou link expirado.</p></div><div class="footer">Rota Express</div></div>`;return}normalizeRoute(r);let done=r.orders.filter(o=>['entregue','nao_localizado'].includes(o.status)).length;document.getElementById('app').innerHTML=`<div class="customer"><div class="brand">🏍️ ROTA <span>EXPRESS</span><small>Entregas com controle e transparência</small></div><div class="customer-head" style="margin-top:20px"><div class="row"><div><h1 style="margin:0">${esc(r.name)}</h1><div class="muted">${esc(r.client)}</div></div><span class="pill">${routeStatus(r)}</span></div><div class="row" style="margin-top:12px">${liveBadgeHTML()}<span class="updated-at">Última atualização: ${nowTime()}</span></div><p class="muted">${r.date} · ${r.start||'Horário não informado'} · ${r.orders.length} pedidos</p><div class="row"><strong>Progresso da rota</strong><strong>${routeProgress(r)}%</strong></div><div class="progress"><div style="width:${routeProgress(r)}%"></div></div><strong>${done} de ${r.orders.length} pedidos finalizados</strong></div><div class="customer-list">${r.orders.map(o=>`<div class="customer-order" id="cust-${o.id}"><div class="row"><div><strong>Pedido #${o.id} — ${esc(o.name)}</strong><div class="sub">📍 ${esc(o.address)}</div></div>${badge(o.status)}</div>${o.note?`<div class="sub" style="margin-top:7px">Obs.: ${esc(o.note)}</div>`:''}</div>`).join('')}</div><div class="footer">Os status são atualizados em tempo real conforme o andamento da rota · Rota Express</div></div>`}
+function showModal(content){let m=document.createElement('div');m.className='modal';m.id='modal';m.innerHTML=`<div class="modalbox">${content}</div>`;document.body.appendChild(m)}
+function closeModal(){document.getElementById('modal')?.remove()}
+function toast(msg){let t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
+async function boot(){
+  await initAuth();
+  // Página pública: carrega dados do Supabase mesmo sem login (RLS permite SELECT)
+  if(location.hash.startsWith('#acompanhar/') && supabaseClient){
+    await loadFromSupabase();
+  }
+  setupRealtime();
+  render();
+}
+boot();
+window.addEventListener('hashchange', async ()=>{
+  if(location.hash.startsWith('#acompanhar/') && supabaseClient){
+    await loadFromSupabase();
+  }
+  setupRealtime();
+  render();
+});
+</script>
+</body>
+</html>
