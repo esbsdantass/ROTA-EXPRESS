@@ -165,8 +165,8 @@ button:focus-visible{outline:3px solid #f0142470;outline-offset:2px}
    3. Rode o SQL do arquivo supabase-setup.sql no SQL Editor
    4. Crie o usuário admin no painel Auth > Users
    ============================================================ */
-const SUPABASE_URL = 'https://zbwcvlieycqipasewckb.supabase.co'; // <-- TROQUE AQUI
-const SUPABASE_ANON_KEY = 'sb_publishable_fFtJKgQlw9mZYWKkTnlIxg_oBwVswpL';      // <-- TROQUE AQUI
+const SUPABASE_URL = 'https://SEU-PROJETO.supabase.co'; // <-- TROQUE AQUI
+const SUPABASE_ANON_KEY = 'SUA-CHAVE-ANON-PUBLIC';      // <-- TROQUE AQUI
 
 const SUPABASE_CONFIGURED = SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('SEU-PROJETO') && SUPABASE_ANON_KEY.length > 20;
 let supabaseClient = null;
@@ -175,6 +175,7 @@ if (SUPABASE_CONFIGURED && typeof window.supabase !== 'undefined') {
 }
 
 let currentAdmin = null; // {name, identifier, email}
+let passwordRecovery = /type=recovery/i.test(location.hash) || new URLSearchParams(location.search).get('view')==='recovery';
 let page='dashboard', currentRoute=null;
 
 /* ============ DADOS (Supabase como fonte única) ============ */
@@ -188,14 +189,20 @@ let _syncTimer=null;
 async function syncToSupabase(){
   clearTimeout(_syncTimer);
   _syncTimer=setTimeout(async()=>{
+    const snapshot=JSON.parse(JSON.stringify(data));
     try{
-      for(const r of data.routes){
-        await supabaseClient.from('routes').upsert({id:r.id,name:r.name,client:r.client,date:r.date,start_time:r.start||null,status:r.status,updated_at:new Date().toISOString()});
+      for(const r of snapshot.routes){
+        const {error:routeError}=await supabaseClient.from('routes').upsert({id:r.id,name:r.name,client:r.client,date:r.date||null,start_time:r.start||null,status:r.status,updated_at:new Date().toISOString()});
+        if(routeError) throw routeError;
         for(const o of (r.orders||[])){
-          await supabaseClient.from('orders').upsert({id:o.id,route_id:r.id,name:o.name,phone:o.phone||null,address:o.address,fee:o.fee||0,status:o.status,note:o.note||null});
+          const {error:orderError}=await supabaseClient.from('orders').upsert({id:o.id,route_id:r.id,name:o.name,phone:o.phone||null,address:o.address,fee:o.fee||0,status:o.status,note:o.note||null});
+          if(orderError) throw orderError;
         }
       }
-    }catch(e){ console.warn('Sync Supabase falhou', e); }
+    }catch(e){
+      console.error('Sync Supabase falhou', e);
+      toast('Falha ao salvar no Supabase: '+(e.message||'verifique a conexão e as permissões.'));
+    }
   },400);
 }
 async function loadFromSupabase(){
@@ -220,9 +227,14 @@ function liveBadgeHTML(){
   if(realtimeStatus==='on') return `<span class="live-badge"><span class="dot"></span> AO VIVO · atualizado em tempo real</span>`;
   return `<span class="live-badge off"><span class="dot"></span> Conectando ao acompanhamento</span>`;
 }
-async function refreshRealtime(){
-  if(supabaseClient){ await loadFromSupabase(); }
-  render();
+let _realtimeRefreshTimer=null;
+function refreshRealtime(){
+  clearTimeout(_realtimeRefreshTimer);
+  _realtimeRefreshTimer=setTimeout(async()=>{
+    if(supabaseClient) await loadFromSupabase();
+    // Evita que atualizações do Realtime destruam um modal/formulário aberto.
+    if(!document.getElementById('modal')) render();
+  },650);
 }
 function setupRealtime(){
   if(!supabaseClient || realtimeChannel) return;
@@ -245,7 +257,7 @@ function normalizeRoute(r){
  if(r.orders.length&&r.orders.every(o=>['entregue','nao_localizado'].includes(o.status)))r.status='concluida';
  else if(r.status!=='cancelada')r.status='ativa';
 }
-function normalizeData(){if(!Array.isArray(data.routes))data.routes=[];data.routes.forEach(normalizeRoute);save()}
+function normalizeData(){if(!Array.isArray(data.routes))data.routes=[];data.routes.forEach(normalizeRoute)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function statusLabel(s){return ({pendente:'Aguardando',em_rota:'Em rota',entregue:'Entregue',nao_localizado:'Não localizado'})[s]||'Aguardando'}
 function badge(s){return `<span class="pill status-${s}">${statusLabel(s)}</span>`}
@@ -343,14 +355,20 @@ async function initAuth(){
   if(!supabaseClient) return;
   try{
     const {data:{session}} = await supabaseClient.auth.getSession();
-    if(session?.user){
+    if(session?.user && !passwordRecovery){
       const {data:profile} = await supabaseClient.from('admin_profiles').select('name,email').eq('email', session.user.email).maybeSingle();
       currentAdmin={name:profile?.name||'Administrador', identifier:profile?.email||session.user.email, email:session.user.email};
       await loadFromSupabase();
     }
-    supabaseClient.auth.onAuthStateChange(async(_event, sess)=>{
+    supabaseClient.auth.onAuthStateChange(async(event, sess)=>{
+      if(event==='PASSWORD_RECOVERY'){
+        passwordRecovery=true;
+        currentAdmin=null;
+        render();
+        return;
+      }
       if(!sess?.user){ currentAdmin=null; }
-      else if(!currentAdmin){
+      else if(!currentAdmin && !passwordRecovery){
         const {data:profile} = await supabaseClient.from('admin_profiles').select('name,email').eq('email', sess.user.email).maybeSingle();
         currentAdmin={name:profile?.name||'Administrador', identifier:profile?.email||sess.user.email, email:sess.user.email};
         await loadFromSupabase();
@@ -363,10 +381,42 @@ async function initAuth(){
 /* ============ RENDER ============ */
 function render(){
  if(location.hash.startsWith('#acompanhar/')){renderCustomer(location.hash.split('/')[1]);return}
+ if(passwordRecovery){renderPasswordRecovery();return}
  if(!currentAdmin){renderLogin();return}
  normalizeData();
  const conn = '<span class="conn-badge online"><i></i> Supabase conectado</span>';
  document.getElementById('app').innerHTML=`<div class="app"><aside class="sidebar"><div class="brand">🏍️ ROTA <span>EXPRESS</span><small>Entregas com controle e transparência</small></div><nav class="nav"><button class="${page==='dashboard'?'active':''}" onclick="page='dashboard';render()">⌂ Dashboard</button><button class="${page==='routes'?'active':''}" onclick="page='routes';render()">▣ Minhas Rotas</button><button class="${page==='history'?'active':''}" onclick="page='history';render()">◷ Histórico</button></nav><div class="admin-box"><div class="who">👤 ${esc(currentAdmin.name)}</div><div class="meta">${esc(currentAdmin.identifier)}<br>${conn}</div><button class="small" style="width:100%" onclick="handleLogout()">Sair</button></div></aside><main class="main"><div class="top"><div><h1>${pageTitle()}</h1><div class="muted">Gerencie suas entregas em um só lugar</div></div><button class="primary" onclick="newRoute()">＋ Criar Nova Rota</button></div>${page==='dashboard'?dashboard():page==='routes'?routesView(false):routesView(true)}</main></div>`;
+}
+function renderPasswordRecovery(){
+  document.getElementById('app').innerHTML=`<div class="login-wrap"><div class="login-card"><div class="brand">🏍️ ROTA <span>EXPRESS</span></div><div class="sub">Redefinir senha do administrador</div><div id="recoveryError" class="login-error hidden"></div><form id="recoveryForm"><div class="field"><label>Nova senha</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" placeholder="Mínimo de 8 caracteres" required></div><div class="field"><label>Confirmar nova senha</label><input id="confirmPassword" type="password" minlength="8" autocomplete="new-password" placeholder="Digite a senha novamente" required></div><button id="recoveryBtn" class="primary login-btn" type="submit">Salvar nova senha</button></form></div></div>`;
+  document.getElementById('recoveryForm').onsubmit=handlePasswordRecovery;
+}
+async function handlePasswordRecovery(e){
+  e.preventDefault();
+  const err=document.getElementById('recoveryError'),btn=document.getElementById('recoveryBtn');
+  const password=document.getElementById('newPassword').value,confirmPassword=document.getElementById('confirmPassword').value;
+  err.classList.add('hidden');
+  if(password.length<8){err.textContent='A senha deve ter pelo menos 8 caracteres.';err.classList.remove('hidden');return;}
+  if(password!==confirmPassword){err.textContent='As senhas não correspondem.';err.classList.remove('hidden');return;}
+  btn.disabled=true;btn.textContent='Salvando...';
+  try{
+    const {data:userData,error}=await supabaseClient.auth.updateUser({password});
+    if(error) throw error;
+    passwordRecovery=false;
+    history.replaceState(null,'',location.pathname);
+    const user=userData?.user;
+    if(user){
+      const {data:profile}=await supabaseClient.from('admin_profiles').select('name,email').eq('email',user.email).maybeSingle();
+      currentAdmin={name:profile?.name||'Administrador',identifier:profile?.email||user.email,email:user.email};
+      await loadFromSupabase();
+    }
+    toast('Senha atualizada com sucesso.');
+    render();
+  }catch(ex){
+    err.textContent='Não foi possível atualizar a senha. O link pode ter expirado; solicite um novo e-mail de recuperação.';
+    err.classList.remove('hidden');
+    console.error('Falha ao redefinir senha',ex);
+  }finally{btn.disabled=false;btn.textContent='Salvar nova senha';}
 }
 function renderLogin(){
   document.getElementById('app').innerHTML=`
@@ -395,7 +445,7 @@ function routesView(hist){let list=data.routes.filter(r=>hist?r.status!=='ativa'
 function routesCards(list,hist=false){if(!list.length)return `<div class="empty">${hist?'Nenhuma rota no histórico.':'Nenhuma rota em andamento. Crie sua primeira rota!'}</div>`;return `<div class="routegrid">${list.map(r=>`<div class="routecard"><div class="row"><div><div class="route-title">${esc(r.name)}</div><div class="muted">${esc(r.client)}</div></div><span class="pill">${routeStatus(r)}</span></div><div class="muted" style="margin-top:12px">${r.date} · Início ${r.start||'—'} · ${r.orders.length} pedidos</div><div class="progress"><div style="width:${routeProgress(r)}%"></div></div><div class="row"><small>${r.orders.filter(o=>['entregue','nao_localizado'].includes(o.status)).length}/${r.orders.length} finalizados</small><strong>${routeProgress(r)}%</strong></div><div class="toolbar" style="margin-top:14px"><button class="primary small" onclick="openRoute('${r.id}')">Ver rota</button><button class="small" onclick="shareRoute('${r.id}')">↗ Compartilhar</button><button class="small" onclick="copyLink('${r.id}')">🔗 Link</button>${hist?`<button class="small" style="background:#641c25" onclick="deleteRoute('${r.id}')">Excluir rota</button>`:''}</div></div>`).join('')}</div>`}
 function openRoute(id){currentRoute=id;page='routes';renderRouteDetail()}
 function renderRouteDetail(){let r=data.routes.find(r=>r.id===currentRoute);if(!r){render();return}
-normalizeRoute(r);save();
+normalizeRoute(r);
 document.getElementById('app').innerHTML=`<div class="app"><aside class="sidebar"><div class="brand">🏍️ ROTA <span>EXPRESS</span><small>Entregas com controle e transparência</small></div><nav class="nav"><button onclick="page='dashboard';render()">⌂ Dashboard</button><button class="active" onclick="page='routes';render()">▣ Minhas Rotas</button><button onclick="page='history';render()">◷ Histórico</button></nav><div class="admin-box"><div class="who">👤 ${esc(currentAdmin?.name||'Administrador')}</div><div class="meta">${esc(currentAdmin?.identifier||'')}</div><button class="small" style="width:100%" onclick="handleLogout()">Sair</button></div></aside><main class="main"><div class="top"><div><button onclick="render()" class="small">← Voltar</button><h1>${esc(r.name)}</h1><div class="muted">${esc(r.client)} · ${r.date} · ${r.orders.length} pedidos</div></div><div class="toolbar"><button class="outline" onclick="shareRoute('${r.id}')">↗ Compartilhar rota</button><button class="primary" onclick="newOrder('${r.id}')">＋ Adicionar pedido</button></div></div><div class="card"><div class="row"><strong>Progresso da rota</strong><strong>${routeProgress(r)}%</strong></div><div class="progress"><div style="width:${routeProgress(r)}%"></div></div><div class="muted">${r.orders.filter(o=>['entregue','nao_localizado'].includes(o.status)).length} de ${r.orders.length} pedidos finalizados</div><p class="linkbox" id="routeLink">${publicLink(r.id)}</p><button class="small" onclick="copyLink('${r.id}')">Copiar link público</button></div><div class="sectionhead"><h2>Pedidos da rota</h2><span class="muted">${r.orders.length} pedidos</span></div><div class="orders">${r.orders.map(o=>`<div class="order"><div class="row"><div><strong>Pedido #${o.id} — ${esc(o.name)}</strong><div class="sub">📍 ${esc(o.address)} · ${money(o.fee)}</div>${o.note?`<div class="sub">Obs: ${esc(o.note)}</div>`:''}</div>${badge(o.status)}</div><div class="order-actions">${o.status==='em_rota'?`<span class="muted">Finalizar este pedido:</span><button class="small" style="background:#07552f" onclick="changeStatus('${r.id}',${o.id},'entregue')">✓ Entregue</button><button class="small" style="background:#641c25" onclick="changeStatus('${r.id}',${o.id},'nao_localizado')">Não localizado</button>`:o.status==='pendente'?`<span class="muted">Aguardando a vez</span>`:`<span class="muted">Pedido finalizado</span>`}<button class="small" onclick="editOrder('${r.id}',${o.id})">Editar</button><button class="small" onclick="deleteOrder('${r.id}',${o.id})">Excluir pedido</button></div></div>`).join('')||'<div class="empty">Adicione pedidos a esta rota.</div>'}</div></main></div>`}
 
 function newRoute(){showModal(`<h2>Criar nova rota</h2><form id="routeForm" class="formgrid"><div class="field"><label>Nome da rota</label><input name="name" placeholder="Ex.: Rota #025" required></div><div class="field"><label>Estabelecimento</label><input name="client" placeholder="Nome do restaurante" required></div><div class="field"><label>Data</label><input name="date" type="date" value="${new Date().toISOString().slice(0,10)}"></div><div class="field"><label>Horário de início</label><input name="start" type="time"></div><div class="full toolbar"><button class="primary">Criar rota</button><button type="button" onclick="closeModal()">Cancelar</button></div></form>`);document.getElementById('routeForm').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target),id=String(Date.now()).slice(-5);data.routes.unshift({id,name:f.get('name'),client:f.get('client'),date:f.get('date'),start:f.get('start'),status:'ativa',orders:[]});save();closeModal();openRoute(id)}}
@@ -431,5 +481,5 @@ window.addEventListener('hashchange', async ()=>{
   render();
 });
 </script>
-</body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a647ae3abecf00d6',t:'MTc5NjM1NDQ4Mg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a647ae3abecf00d6',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
